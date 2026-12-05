@@ -1,0 +1,6 @@
+{
+  "name": "CoreForge",
+  "description": "A mastery-locked CSE, Core PC Architecture, Assembly & Visual Math interactive textbook and hardware simulation studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
