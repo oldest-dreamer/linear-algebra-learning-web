@@ -1246,16 +1246,22 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
                       )}
                     </button>
                   </div>
-                  <pre className="p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed tabular-nums">
-                    <code>
-                      {activeCodeSample.code.split('\n').map((line, i) => (
-                        <div key={i} className="table-row">
-                          <span className="table-cell pr-4 text-right text-slate-600 select-none">
-                            {i + 1}
-                          </span>
-                          <span className="table-cell whitespace-pre">{line}</span>
-                        </div>
-                      ))}
+                  <pre className="p-4 overflow-x-auto whitespace-pre font-mono text-sm leading-relaxed text-slate-200 tabular-nums">
+                    <code className="flex flex-col">
+                      {(!activeCodeSample.code.includes('\n') &&
+                      activeCodeSample.code.includes('\\n')
+                        ? activeCodeSample.code.replace(/\\n/g, '\n')
+                        : activeCodeSample.code
+                      )
+                        .split('\n')
+                        .map((line, i) => (
+                          <div key={i} className="block whitespace-pre">
+                            <span className="inline-block w-9 pr-4 text-right text-slate-600 select-none">
+                              {i + 1}
+                            </span>
+                            <span className="whitespace-pre">{line}</span>
+                          </div>
+                        ))}
                     </code>
                   </pre>
                 </div>

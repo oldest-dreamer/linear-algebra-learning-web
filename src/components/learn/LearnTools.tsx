@@ -18,6 +18,8 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { RichMathText } from '../MathBlock';
+import { getLearnPack } from '../../data/learn';
+import { LearnPack } from '../../data/learn/types';
 
 // ============================================================================
 // 0. SILENT ERROR BOUNDARY (Falls back to original UI if any new tool fails)
@@ -270,8 +272,184 @@ export const FloatingLostButton: React.FC<FloatingLostButtonProps> = ({
 };
 
 // ============================================================================
-// 3. MICRO-LESSON CARD PAGER (Stage 1 Guided Exploration)
+// 3. BIG PICTURE LEARN PACK CARD & MICRO-LESSON CARD PAGER (Stage 1)
 // ============================================================================
+interface BigPictureLearnPackCardProps {
+  pack: LearnPack;
+  collapsible?: boolean;
+  defaultExpanded?: boolean;
+}
+
+export const BigPictureLearnPackCard: React.FC<BigPictureLearnPackCardProps> = ({
+  pack,
+  collapsible = false,
+  defaultExpanded = true,
+}) => {
+  // Local React state only — no localStorage
+  const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
+  const [revealedChecks, setRevealedChecks] = useState<Record<number, boolean>>({});
+
+  const toggleCheck = (idx: number) => {
+    setRevealedChecks((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  return (
+    <div className="rounded-2xl border border-emerald-500/35 bg-slate-900/85 p-5 lg:p-6 space-y-5 shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <Lightbulb className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+              BIG PICTURE · CHAPTER {pack.chapter} QUICK START
+            </div>
+            <h2 className="text-lg font-bold text-slate-100">
+              Big Picture: Intuition, Symbols & Self-Checks
+            </h2>
+          </div>
+        </div>
+
+        {collapsible && (
+          <button
+            type="button"
+            onClick={() => setIsExpanded((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+          >
+            <span>{isExpanded ? 'Collapse Big Picture' : 'Expand Big Picture'}</span>
+            {isExpanded ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
+      </div>
+
+      {(!collapsible || isExpanded) && (
+        <div className="space-y-5">
+          {/* Hook, Analogy, Tiny Example Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-4 rounded-xl bg-slate-950/90 border border-emerald-500/25 space-y-1.5">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+                1. Why It Matters (The Hook)
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed">{pack.hook}</p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-950/90 border border-sky-500/25 space-y-1.5">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-sky-400">
+                2. Physical Analogy
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed">{pack.analogy}</p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-950/90 border border-amber-500/25 space-y-1.5">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-400">
+                3. Tiny Number Example
+              </div>
+              <p className="text-sm text-slate-200 leading-relaxed font-mono">{pack.tinyExample}</p>
+            </div>
+          </div>
+
+          {/* Symbols Decoder Table */}
+          {pack.symbols.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
+                Symbol & Notation Cheat Sheet
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/90">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-800 bg-slate-900/80 text-slate-400 font-mono text-xs">
+                      <th className="py-2.5 px-4 w-48">Symbol / Term</th>
+                      <th className="py-2.5 px-4">Plain-English Meaning</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {pack.symbols.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-slate-900/40">
+                        <td className="py-2.5 px-4 font-mono font-bold text-amber-300 whitespace-nowrap">
+                          {item.symbol}
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-200">{item.meaning}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Common Mistakes List */}
+          {pack.mistakes.length > 0 && (
+            <div className="p-4 rounded-xl bg-rose-950/20 border border-rose-500/30 space-y-2">
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-rose-400" />
+                Common Beginner Traps to Watch Out For
+              </div>
+              <ul className="space-y-1.5 text-xs sm:text-sm text-slate-200 list-disc list-inside">
+                {pack.mistakes.map((mistake, idx) => (
+                  <li key={idx} className="leading-relaxed">
+                    {mistake}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Check Yourself Interactive Items */}
+          {pack.checks.length > 0 && (
+            <div className="space-y-3">
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                Check Yourself (20-Second Warm-Up)
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {pack.checks.map((chk, idx) => {
+                  const isShown = Boolean(revealedChecks[idx]);
+                  return (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-mono text-emerald-400 font-bold">
+                          CHECK Q{idx + 1}
+                        </div>
+                        <p className="text-sm font-medium text-slate-100">{chk.question}</p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleCheck(idx)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+                        >
+                          <span>{isShown ? 'Hide answer' : 'Show answer'}</span>
+                        </button>
+
+                        {isShown && (
+                          <div className="p-3 rounded-lg bg-emerald-950/30 border border-emerald-500/30 text-xs space-y-1">
+                            <div className="font-mono font-bold text-emerald-300">
+                              Answer: {chk.answer}
+                            </div>
+                            <div className="text-slate-300">Why: {chk.why}</div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export interface MicroLessonCardItem {
   id: string;
   badge: string;
@@ -296,26 +474,54 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
   const [showFullLesson, setShowFullLesson] = useState<boolean>(false);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
 
+  const learnPack = getLearnPack(chapterId);
+
+  const allCards: MicroLessonCardItem[] = learnPack
+    ? [
+        {
+          id: `learn-pack-ch-${chapterId}`,
+          badge: 'BIG PICTURE',
+          title: 'Big Picture',
+          plainTextSummary: `${learnPack.hook} ${learnPack.analogy} ${learnPack.tinyExample}`,
+          content: (
+            <LearnErrorBoundary fallback={null}>
+              <BigPictureLearnPackCard pack={learnPack} collapsible={false} />
+            </LearnErrorBoundary>
+          ),
+        },
+        ...cards,
+      ]
+    : cards;
+
   // Reset card index when switching chapters
   useEffect(() => {
     setCurrentIndex(0);
   }, [chapterId]);
 
-  const safeIndex = Math.min(Math.max(0, currentIndex), Math.max(0, cards.length - 1));
+  const safeIndex = Math.min(Math.max(0, currentIndex), Math.max(0, allCards.length - 1));
 
   useEffect(() => {
-    if (cards.length > 0 && cards[safeIndex] && onActiveCardChange) {
-      onActiveCardChange(cards[safeIndex]);
+    if (allCards.length > 0 && allCards[safeIndex] && onActiveCardChange) {
+      onActiveCardChange(allCards[safeIndex]);
     }
-  }, [safeIndex, chapterId, cards.length]);
+  }, [safeIndex, chapterId, allCards.length]);
 
   // Fall back automatically if splitting produces fewer than 2 cards
-  if (cards.length < 2) {
-    return <>{fallbackFullLesson}</>;
+  if (allCards.length < 2) {
+    return (
+      <div className="space-y-6">
+        {learnPack && (
+          <LearnErrorBoundary fallback={null}>
+            <BigPictureLearnPackCard pack={learnPack} collapsible={true} defaultExpanded={true} />
+          </LearnErrorBoundary>
+        )}
+        {fallbackFullLesson}
+      </div>
+    );
   }
 
-  const activeCard = cards[safeIndex];
-  const progressPct = Math.round(((safeIndex + 1) / cards.length) * 100);
+  const activeCard = allCards[safeIndex];
+  const progressPct = Math.round(((safeIndex + 1) / allCards.length) * 100);
 
   return (
     <div className="space-y-5">
@@ -330,7 +536,7 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
                 {showFullLesson
                   ? 'Full Lesson Scroll Mode'
-                  : `Micro-Lesson Mode • Card ${safeIndex + 1} of ${cards.length}`}
+                  : `Micro-Lesson Mode • Card ${safeIndex + 1} of ${allCards.length}`}
               </span>
               {!showFullLesson && (
                 <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
@@ -341,7 +547,7 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
             <p className="text-xs text-slate-400 mt-0.5">
               {showFullLesson
                 ? 'Viewing all sections and interactive lab on a single page.'
-                : 'One concept card at a time so formulas and visuals stay easy to digest.'}
+                : 'One concept card at a time so formulas and visuals stay clear.'}
             </p>
           </div>
         </div>
@@ -357,7 +563,14 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
       </div>
 
       {showFullLesson ? (
-        <div>{fallbackFullLesson}</div>
+        <div className="space-y-6">
+          {learnPack && (
+            <LearnErrorBoundary fallback={null}>
+              <BigPictureLearnPackCard pack={learnPack} collapsible={true} defaultExpanded={true} />
+            </LearnErrorBoundary>
+          )}
+          <div>{fallbackFullLesson}</div>
+        </div>
       ) : (
         <div className="space-y-4">
           {/* Progress Bar & Quick-Jump Pills */}
@@ -370,7 +583,7 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              {cards.map((card, idx) => {
+              {allCards.map((card, idx) => {
                 const isCurr = idx === safeIndex;
                 const isDone = idx < safeIndex;
                 return (
@@ -387,7 +600,7 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
                     }`}
                   >
                     <span className="font-mono text-[10px] opacity-75">
-                      {idx + 1}/{cards.length}
+                      {idx + 1}/{allCards.length}
                     </span>
                     <span className="truncate max-w-[160px]">{card.title}</span>
                   </button>
@@ -414,14 +627,14 @@ export const MicroLessonPager: React.FC<MicroLessonPagerProps> = ({
             <div className="text-center">
               <span className="text-xs font-mono text-slate-400">
                 Card <strong className="text-white">{safeIndex + 1}</strong> of{' '}
-                <strong className="text-white">{cards.length}</strong>
+                <strong className="text-white">{allCards.length}</strong>
               </span>
             </div>
 
             <button
               type="button"
-              onClick={() => setCurrentIndex((prev) => Math.min(cards.length - 1, prev + 1))}
-              disabled={safeIndex >= cards.length - 1}
+              onClick={() => setCurrentIndex((prev) => Math.min(allCards.length - 1, prev + 1))}
+              disabled={safeIndex >= allCards.length - 1}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/20 disabled:opacity-40 transition-colors"
             >
               Next Card
