@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Download, Upload, X, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
   ChapterProgressState,
@@ -13,6 +13,12 @@ import {
 } from './data/curriculumMap';
 import { SkillTreeView } from './components/SkillTreeView';
 import { ChapterView } from './components/ChapterView';
+import { LearnErrorBoundary } from './components/learn/LearnTools';
+import { AuthMenu, AuthenticatedNeonUser } from './components/auth/AuthMenu';
+import {
+  syncProgressOnSignIn,
+  debouncedUpsertCloudProgress,
+} from './lib/progressSync';
 
 const STORAGE_KEY = 'coreforge_mastery_progress_v1';
 
@@ -67,13 +73,49 @@ export default function App() {
     configuredProviders: string[];
   }>({ checked: false, anyConfigured: true, configuredProviders: [] });
 
+  // Neon Managed Better Auth User & Cloud Progress Sync State
+  const [authUser, setAuthUser] = useState<AuthenticatedNeonUser | null>(null);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'offline'>('idle');
+  const initialCloudSyncDoneRef = useRef<boolean>(false);
+  const storeRef = useRef<UserProgressStore>(store);
+  storeRef.current = store;
+
+  const handleUserChanged = async (nextUser: AuthenticatedNeonUser | null) => {
+    setAuthUser(nextUser);
+    if (!nextUser) {
+      initialCloudSyncDoneRef.current = false;
+      setSyncStatus('idle');
+      return;
+    }
+
+    setSyncStatus('syncing');
+    try {
+      const { store: mergedStore, synced } = await syncProgressOnSignIn(
+        nextUser.id,
+        storeRef.current
+      );
+      setStore(mergedStore);
+      initialCloudSyncDoneRef.current = true;
+      setSyncStatus(synced ? 'synced' : 'offline');
+    } catch {
+      initialCloudSyncDoneRef.current = true;
+      setSyncStatus('offline');
+    }
+  };
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch {
       // Ignore quota errors
     }
-  }, [store]);
+
+    if (authUser && initialCloudSyncDoneRef.current) {
+      debouncedUpsertCloudProgress(authUser.id, store, (status) => {
+        setSyncStatus(status);
+      });
+    }
+  }, [store, authUser]);
 
   useEffect(() => {
     fetch('/api/status')
@@ -267,8 +309,11 @@ export default function App() {
           </button>
         </nav>
 
-        {/* Zone 3: 1 primary action (Progress Backup JSON) */}
+        {/* Zone 3: Auth Menu + Primary Action (Progress Backup JSON) */}
         <div className="flex items-center gap-3 shrink-0">
+          <LearnErrorBoundary fallback={null}>
+            <AuthMenu syncStatus={syncStatus} onUserChanged={handleUserChanged} />
+          </LearnErrorBoundary>
           <button
             type="button"
             onClick={() => {
