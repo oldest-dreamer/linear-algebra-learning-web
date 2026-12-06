@@ -15,6 +15,7 @@ import { SkillTreeView } from './components/SkillTreeView';
 import { ChapterView } from './components/ChapterView';
 import { LearnErrorBoundary } from './components/learn/LearnTools';
 import { AuthMenu, AuthenticatedNeonUser } from './components/auth/AuthMenu';
+import { AuthGate } from './components/auth/AuthGate';
 import {
   syncProgressOnSignIn,
   debouncedUpsertCloudProgress,
@@ -228,7 +229,7 @@ export default function App() {
   const currentChapterProgress =
     store.chapters[currentChapterMeta.id] || DEFAULT_CHAPTER_PROGRESS;
 
-  return (
+  const mainAppContent = (
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col justify-between">
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 flex items-center justify-between gap-8 px-6 py-4 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
@@ -312,7 +313,7 @@ export default function App() {
         {/* Zone 3: Auth Menu + Primary Action (Progress Backup JSON) */}
         <div className="flex items-center gap-3 shrink-0">
           <LearnErrorBoundary fallback={null}>
-            <AuthMenu syncStatus={syncStatus} onUserChanged={handleUserChanged} />
+            <AuthMenu syncStatus={syncStatus} />
           </LearnErrorBoundary>
           <button
             type="button"
@@ -473,5 +474,11 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+
+  return (
+    <LearnErrorBoundary fallback={mainAppContent}>
+      <AuthGate onUserChanged={handleUserChanged}>{mainAppContent}</AuthGate>
+    </LearnErrorBoundary>
   );
 }
