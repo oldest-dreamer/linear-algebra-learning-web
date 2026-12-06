@@ -16,18 +16,7 @@ interface AuthMenuProps {
 export const AuthMenu: React.FC<AuthMenuProps> = ({ syncStatus }) => {
   const { user, signOut } = useNeonAuth();
 
-  if (!isNeonConfigured || !neonClient) {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 text-slate-400 border border-slate-800 text-xs font-mono select-none"
-        title="Local browser storage active (VITE_NEON_AUTH_URL not configured)"
-      >
-        Guest Mode
-      </span>
-    );
-  }
-
-  if (!user) {
+  if (!isNeonConfigured || !neonClient || !user) {
     return null;
   }
 

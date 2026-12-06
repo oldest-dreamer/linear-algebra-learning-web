@@ -48,6 +48,12 @@ function extractErrorFromResult(res: unknown): string | null {
     if (typeof errObj.message === 'string' && errObj.message.trim()) {
       return errObj.message;
     }
+    if (typeof errObj.statusText === 'string' && errObj.statusText.trim()) {
+      return errObj.statusText;
+    }
+  }
+  if (typeof obj.error === 'string' && obj.error.trim()) {
+    return obj.error;
   }
   return null;
 }
@@ -65,6 +71,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const updateUser = (nextUser: AuthenticatedNeonUser | null) => {
@@ -119,7 +126,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
     );
   }
 
-  // Full-screen loading state while checking existing Neon session
+  // Full-screen loading state while checking existing Neon session (or OAuth callback return)
   if (checkingSession) {
     return (
       <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col items-center justify-center p-6">
@@ -132,9 +139,48 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
     );
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleContinueWithGoogle = async () => {
+    if (!neonClient || googleSubmitting || submitting) return;
+    setGoogleSubmitting(true);
+    setErrorMsg(null);
+
+    try {
+      const result: unknown = await neonClient.auth.signIn.social({
+        provider: 'google',
+        callbackURL: window.location.origin,
+      });
+
+      const socialError = extractErrorFromResult(result);
+      if (socialError) {
+        setErrorMsg(socialError);
+        setGoogleSubmitting(false);
+        return;
+      }
+
+      // If signIn.social resolved directly with a user or session without full-page redirect
+      let authedUser = extractUserFromResult(result);
+      if (!authedUser) {
+        const sessionRes = await neonClient.auth.getSession();
+        authedUser = extractUserFromResult(sessionRes);
+      }
+
+      if (authedUser) {
+        updateUser(authedUser);
+        setGoogleSubmitting(false);
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in failed. Please verify Google OAuth is enabled in your Neon Auth project.'
+      );
+      setGoogleSubmitting(false);
+    }
+  };
+
+  const handleSubmitEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!neonClient || submitting) return;
+    if (!neonClient || submitting || googleSubmitting) return;
 
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) {
@@ -203,6 +249,52 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
             </p>
           </div>
 
+          {/* Prominent "Continue with Google" Button */}
+          <button
+            type="button"
+            onClick={handleContinueWithGoogle}
+            disabled={googleSubmitting || submitting}
+            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-50 text-slate-900 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-3 shadow-md transition-colors cursor-pointer"
+          >
+            {googleSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
+                <span>Redirecting to Google...</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>Continue with Google</span>
+              </>
+            )}
+          </button>
+
+          {/* Visual Divider */}
+          <div className="relative flex items-center justify-center">
+            <div className="border-t border-slate-800 w-full" />
+            <span className="bg-slate-950 px-3 text-[11px] font-mono uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              or continue with email
+            </span>
+            <div className="border-t border-slate-800 w-full" />
+          </div>
+
           {/* Sign In / Create Account Toggle Tabs */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
             <button
@@ -235,7 +327,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmitEmail} className="space-y-4">
             {tab === 'signup' && (
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-slate-300">
@@ -285,7 +377,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || googleSubmitting}
               className="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors"
             >
               {submitting ? (
