@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Send, GraduationCap, AlertCircle, Sparkles } from 'lucide-react';
 import { RichMathText } from './MathBlock';
 
@@ -7,12 +7,19 @@ interface TutorMessage {
   content: string;
 }
 
+export interface LostTutorRequest {
+  id: number;
+  stageLabel: string;
+  visibleText: string;
+}
+
 interface TutorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   chapterTitle: string;
   activeSectionTitle: string;
   labStateSummary: string;
+  lostRequest?: LostTutorRequest | null;
 }
 
 export const TutorDrawer: React.FC<TutorDrawerProps> = ({
@@ -21,6 +28,7 @@ export const TutorDrawer: React.FC<TutorDrawerProps> = ({
   chapterTitle,
   activeSectionTitle,
   labStateSummary,
+  lostRequest,
 }) => {
   const [messages, setMessages] = useState<TutorMessage[]>([
     {
@@ -32,10 +40,12 @@ export const TutorDrawer: React.FC<TutorDrawerProps> = ({
   const [loading, setLoading] = useState(false);
   const [missingKeyBanner, setMissingKeyBanner] = useState<string | null>(null);
   const [providerUsed, setProviderUsed] = useState<string | null>(null);
+  const lastHandledLostIdRef = useRef<number | null>(null);
 
-  if (!isOpen) return null;
-
-  const sendQuestion = async (questionText: string) => {
+  const sendQuestion = async (
+    questionText: string,
+    options?: { mode?: 'tutor' | 'lost'; visibleText?: string; sectionOverride?: string }
+  ) => {
     const trimmed = questionText.trim();
     if (!trimmed || loading) return;
 
@@ -49,9 +59,11 @@ export const TutorDrawer: React.FC<TutorDrawerProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode: options?.mode || 'tutor',
           chapterTitle,
-          activeSection: activeSectionTitle,
+          activeSection: options?.sectionOverride || activeSectionTitle,
           labState: labStateSummary,
+          visibleText: options?.visibleText,
           question: trimmed,
           history: nextHistory.slice(-6),
         }),
@@ -94,6 +106,27 @@ export const TutorDrawer: React.FC<TutorDrawerProps> = ({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (
+      isOpen &&
+      lostRequest &&
+      lostRequest.id !== lastHandledLostIdRef.current &&
+      !loading
+    ) {
+      lastHandledLostIdRef.current = lostRequest.id;
+      sendQuestion(
+        `I'm lost on ${lostRequest.stageLabel}. Can you explain what is on my screen right now using a simple everyday analogy, tiny numbers (1, 2, 3), and ask me 1 easy check question?`,
+        {
+          mode: 'lost',
+          visibleText: lostRequest.visibleText,
+          sectionOverride: lostRequest.stageLabel,
+        }
+      );
+    }
+  }, [isOpen, lostRequest?.id]);
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">

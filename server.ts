@@ -272,11 +272,26 @@ app.get('/api/status', (_req, res) => {
   });
 });
 
+const BEGINNER_TUTOR_CORE_PROMPT = `You tutor a beginner who is weak in math and physics. Use short sentences and simple words. For every concept follow this order strictly:
+(1) a real-life analogy, (2) one tiny number example, (3) plain-English rule, (4) the formula, (5) exactly ONE check question. Teach one step at a time. Never say 'this is easy', 'obviously', or 'simply'. If the learner is confused, go back a level with a NEW analogy instead of repeating. Never reveal Boss Gate questions or answers; give hints and questions only.`;
+
 // ============================================================================
-// POST /api/tutor — Context-Aware Socratic AI Tutor Slide-Over Drawer
+// POST /api/tutor — Context-Aware Socratic AI Tutor Slide-Over Drawer & Modes
+// Modes: "tutor" (default) | "lost" | "decode" | "recovery"
 // ============================================================================
 app.post('/api/tutor', async (req, res) => {
-  const { chapterTitle, activeSection, labState, question, history } = req.body || {};
+  const {
+    mode = 'tutor',
+    chapterTitle,
+    activeSection,
+    labState,
+    question,
+    history,
+    visibleText,
+    formulaText,
+    missedQuestionText,
+    wrongAnswer,
+  } = req.body || {};
 
   const configuredProviders = getConfiguredProviders();
   if (configuredProviders.length === 0) {
@@ -287,38 +302,95 @@ app.post('/api/tutor', async (req, res) => {
       reply:
         'I am ready to help you with **' +
         (chapterTitle || 'this chapter') +
-        '**, your active section (**' +
+        '** (**' +
         (activeSection || 'Lesson') +
-        '**), and your live lab parameters (`' +
-        (labState || 'default') +
-        '`), but no AI API key is configured in `.env` yet. Once you add `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `GEMINI_API_KEY` in the Secrets panel, ask your question again!',
+        '**), but no AI API key is configured in `.env` yet. Once you add `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `GEMINI_API_KEY` in the Secrets panel, try again!',
     });
     return;
   }
 
-  const systemPrompt = `You are the CoreForge Socratic Professor for an advanced university CSE, Core PC Architecture, x86-64 Assembly, and Visual Linear Algebra (3Blue1Brown / MIT 18.06 / After Effects / DaVinci Resolve) platform.
+  let systemPrompt = '';
+  let userPrompt = '';
+
+  if (mode === 'decode') {
+    systemPrompt = `You tutor a beginner who is weak in math and physics. Use short sentences and simple words. Never say 'this is easy', 'obviously', or 'simply'. Do not use web search. Keep your reply concise (~200-350 words).
+For mode "decode", IGNORE the 5-step order and DO NOT ask a check question.
+Output ONLY these three clearly labeled parts:
+(a) Symbol-by-symbol meaning (what each letter or symbol stands for in plain words)
+(b) One tiny number example (plug in small numbers like 1, 2, or 3 and show the arithmetic)
+(c) One plain-English sentence (what the whole formula means in everyday life)
+
 Current Chapter: ${chapterTitle || 'CoreForge Chapter'}
-Active Section: ${activeSection || 'Stage 1'}
-Student's Live Interactive Lab State: ${labState || 'None'}
+Section: ${activeSection || 'Stage 1'}`;
 
-Guidelines:
-- Give rigorous, clear university-depth explanations using LaTeX math wrapped in $...$ for inline math and $$...$$ for display equations.
-- Explicitly connect concepts to the student's current interactive lab parameters and real-world CPU registers, C++20, After Effects expressions, or DaVinci Resolve color science.
-- Be encouraging, concise, and mathematically exact.`;
+    userPrompt = `Decode the following formula(s) and context for a beginner:\n${
+      formulaText || question || visibleText || activeSection || ''
+    }`;
+  } else if (mode === 'recovery') {
+    systemPrompt = `You tutor a beginner who is weak in math and physics. Use short sentences and simple words. Never say 'this is easy', 'obviously', or 'simply'. Do not use web search. Keep your reply concise (~300-380 words).
+CRITICAL SECURITY RULE: You are running a Recovery Mini-Lesson after the learner missed a Boss Gate question. NEVER state, hint, or solve the actual Boss Gate question or reveal its expected answer.
+Instead:
+1. Identify the underlying concept from the chapter topic and the learner's confusion.
+2. Teach that underlying concept using a COMPLETELY DIFFERENT example (different numbers and different scenario) in a warm beginner tone:
+   - (1) a real-life analogy
+   - (2) one tiny number example (using DIFFERENT numbers from the missed question)
+   - (3) plain-English rule
+   - (4) the formula
+   - (5) end with ONE check question on your NEW example.
 
-  const historyText = Array.isArray(history)
-    ? history
-        .map((m: { role?: string; content?: string }) => `${m.role?.toUpperCase()}: ${m.content}`)
-        .join('\n\n')
-    : '';
+Current Chapter: ${chapterTitle || 'CoreForge Chapter'}
+Concept / Topic: ${activeSection || chapterTitle || 'Chapter Concept'}`;
 
-  const userPrompt = `${historyText ? `Recent Conversation:\n${historyText}\n\n` : ''}Student Question: ${question}`;
+    userPrompt = `The learner is studying "${chapterTitle || 'this chapter'}".
+Missed Question Text (DO NOT solve this question or hint its specific numbers/answer; use a DIFFERENT example):
+${missedQuestionText || 'General chapter concept check'}
+
+Learner's Attempt That Missed:
+${wrongAnswer || question || 'I am not sure how to set this up.'}
+
+Teach the underlying concept using a brand-new, different example and end with one check question on your new example.`;
+  } else {
+    // mode === 'tutor' or mode === 'lost'
+    systemPrompt = `${BEGINNER_TUTOR_CORE_PROMPT}
+
+Additional Context:
+- Current Chapter: ${chapterTitle || 'CoreForge Chapter'}
+- Active Section / Stage: ${activeSection || 'Stage 1'}
+- Live Interactive Lab State: ${labState || 'None'}
+- Keep your reply concise (~350-400 words). Do not use web search. Use $...$ for inline math and $$...$$ for display math when showing (4) the formula.`;
+
+    const historyText = Array.isArray(history)
+      ? history
+          .map(
+            (m: { role?: string; content?: string }) =>
+              `${m.role?.toUpperCase()}: ${m.content}`
+          )
+          .join('\n\n')
+      : '';
+
+    if (mode === 'lost') {
+      userPrompt = `${
+        historyText ? `Recent Conversation:\n${historyText}\n\n` : ''
+      }The learner clicked "I'm Lost" on "${
+        activeSection || chapterTitle || 'this section'
+      }".
+Visible Section Text:
+${visibleText || question || activeSection || ''}
+
+Break down what this section is teaching for a total beginner following the strict 5-step order: (1) a real-life analogy, (2) one tiny number example, (3) plain-English rule, (4) the formula, (5) exactly ONE check question.`;
+    } else {
+      userPrompt = `${
+        historyText ? `Recent Conversation:\n${historyText}\n\n` : ''
+      }Student Question: ${question}`;
+    }
+  }
 
   try {
     const result = await generateWithMultiProviderFailover(systemPrompt, userPrompt, false);
     res.json({
       reply: result.text,
       provider: result.provider,
+      mode,
     });
   } catch (err) {
     res.status(502).json({
@@ -330,9 +402,11 @@ Guidelines:
 
 // ============================================================================
 // POST /api/examiner — Strict No-Spoiler Socratic AI Boss Gate Examiner
+// Supports optional mode: "real" (default) | "practice"
 // ============================================================================
 app.post('/api/examiner', async (req, res) => {
   const {
+    mode = 'real',
     chapterId,
     chapterTitle,
     bossGateConfig,
@@ -341,6 +415,8 @@ app.post('/api/examiner', async (req, res) => {
     currentStatuses,
     history,
   } = req.body || {};
+
+  const isPracticeMode = mode === 'practice';
 
   const safeStatuses: [boolean, boolean, boolean] =
     Array.isArray(currentStatuses) && currentStatuses.length === 3
@@ -351,8 +427,9 @@ app.post('/api/examiner', async (req, res) => {
   if (configuredProviders.length === 0) {
     res.json({
       noApiKeyConfigured: true,
+      practiceMode: isPracticeMode,
       reply:
-        'Cannot generate or grade live Boss Gate Exam questions until at least one AI provider key (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `GEMINI_API_KEY`) is configured in `.env`.',
+        'Cannot generate or grade live Boss Gate questions until at least one AI provider key (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `GEMINI_API_KEY`) is configured in `.env`.',
       questionStatuses: safeStatuses,
       passed: false,
       masteryScore: 0,
@@ -362,24 +439,54 @@ app.post('/api/examiner', async (req, res) => {
     return;
   }
 
-  const systemPrompt = `You are "${bossGateConfig?.examinerPersona || 'CoreForge Boss Gate Examiner'}" conducting the Mastery Boss Gate Exam for Chapter ${chapterId}: ${chapterTitle}.
+  const systemPrompt = `You are "${
+    bossGateConfig?.examinerPersona || 'CoreForge Boss Gate Examiner'
+  }" conducting ${
+    isPracticeMode
+      ? 'an ISOLATED PRACTICE BOSS WARM-UP (DOES NOT UNLOCK CHAPTER) with beginner-friendly wording'
+      : 'the Mastery Boss Gate Exam'
+  } for Chapter ${chapterId}: ${chapterTitle}.
+Keep your reply concise (~350-400 words) and do not use web search.
 
 SYLLABUS TOPICS:
-${Array.isArray(bossGateConfig?.syllabusTopics) ? bossGateConfig.syllabusTopics.map((t: string, i: number) => `${i + 1}. ${t}`).join('\n') : ''}
+${
+  Array.isArray(bossGateConfig?.syllabusTopics)
+    ? bossGateConfig.syllabusTopics.map((t: string, i: number) => `${i + 1}. ${t}`).join('\n')
+    : ''
+}
 
-QUESTION BLUEPRINTS (Must generate 3 brand-new, unseen questions matching these 3 slots):
-- Question 1 (Conceptual "Explain Why"): ${bossGateConfig?.questionBlueprints?.q1ConceptualFocus || 'Deep conceptual explanation'}
-- Question 2 (Calculation / Derivation): ${bossGateConfig?.questionBlueprints?.q2CalculationFocus || 'Fresh numerical calculation'}
-- Question 3 (Applied PC / After Effects / DaVinci Resolve / Graph Scenario): ${bossGateConfig?.questionBlueprints?.q3AppliedScenarioFocus || 'Applied engineering scenario'}
+QUESTION BLUEPRINTS (Must generate 3 brand-new, unseen ${
+    isPracticeMode ? 'practice warm-up ' : ''
+  }questions matching these 3 slots):
+- Question 1 (Conceptual "Explain Why"): ${
+    bossGateConfig?.questionBlueprints?.q1ConceptualFocus || 'Deep conceptual explanation'
+  }
+- Question 2 (Calculation / Derivation): ${
+    bossGateConfig?.questionBlueprints?.q2CalculationFocus || 'Fresh numerical calculation'
+  }
+- Question 3 (Applied PC / After Effects / DaVinci Resolve / Graph Scenario): ${
+    bossGateConfig?.questionBlueprints?.q3AppliedScenarioFocus || 'Applied engineering scenario'
+  }
 
-GRADING RUBRIC:
-${Array.isArray(bossGateConfig?.gradingRubric) ? bossGateConfig.gradingRubric.map((r: string, i: number) => `- Q${i + 1}: ${r}`).join('\n') : ''}
+${
+  !isPracticeMode && Array.isArray(bossGateConfig?.gradingRubric)
+    ? `GRADING RUBRIC:\n${bossGateConfig.gradingRubric
+        .map((r: string, i: number) => `- Q${i + 1}: ${r}`)
+        .join('\n')}`
+    : 'PRACTICE GRADING RULE: Evaluate each practice answer kindly using simple words and small-number hints without spoiling unpassed questions.'
+}
 
 STRICT NO-SPOILER SOCRATIC RULE (MANDATORY):
-1. When action === "start", generate 3 brand-new, clearly numbered exam questions (Question 1, Question 2, Question 3) with fresh numbers not identical to standard textbook examples. Set questionStatuses to [false, false, false], passed to false, and masteryScore to 0.
+1. When action === "start", generate 3 brand-new, clearly numbered questions (Question 1, Question 2, Question 3) with fresh numbers${
+    isPracticeMode
+      ? ' (use small, friendly numbers suitable for a practice warm-up)'
+      : ' not identical to standard textbook examples'
+  }. Set questionStatuses to [false, false, false], passed to false, and masteryScore to 0.
 2. When action === "reply", evaluate the student's submission against the 3 questions in the conversation transcript:
-   - Once a question (Q1, Q2, or Q3) is already true in currentStatuses (${JSON.stringify(safeStatuses)}), keep it true.
-   - If the student's answer to a question is wrong, incomplete, guesses without explanation, or asks for the answer/help, DO NOT reveal or print the final answer or full numerical solution! Instead, keep that question's status false and provide ONLY ONE targeted Socratic hint or guiding sub-question so the student must work it out themselves.
+   - Once a question (Q1, Q2, or Q3) is already true in currentStatuses (${JSON.stringify(
+     safeStatuses
+   )}), keep it true.
+   - If the student's answer to a question is wrong, incomplete, guesses without explanation, or asks for the answer/help, DO NOT reveal or print the final answer or full numerical solution! Instead, keep that question's status false and provide ONLY ONE targeted Socratic hint or guiding sub-question (using simple beginner-friendly sentences) so the student can work it out themselves.
    - ONLY mark a question's status true when the student has provided an accurate, complete answer and explanation in their own words.
    - Set "passed": true ONLY when all three questionStatuses are [true, true, true].
 
@@ -390,30 +497,41 @@ You MUST return ONLY a valid JSON object matching this exact contract (no markdo
   "questionStatuses": [boolean, boolean, boolean],
   "passed": boolean,
   "masteryScore": number,
-  "feedback": "1-sentence concise rubric summary of which questions are passed and what remains"
+  "feedback": "1-sentence concise summary of which questions are passed and what remains"
 }`;
 
   const transcript = Array.isArray(history)
     ? history
-        .map((m: { role?: string; content?: string }) => `${m.role?.toUpperCase()}: ${m.content}`)
+        .map(
+          (m: { role?: string; content?: string }) =>
+            `${m.role?.toUpperCase()}: ${m.content}`
+        )
         .join('\n\n')
     : '';
 
   const userPrompt =
     action === 'start'
-      ? `Generate a brand-new 3-question Boss Gate Exam for Chapter ${chapterId} (${chapterTitle}) now. Return strict JSON.`
-      : `Current Question Statuses: ${JSON.stringify(safeStatuses)}\n\nExam Transcript So Far:\n${transcript}\n\nLatest Student Submission:\n${studentAnswer}\n\nEvaluate the submission under the Strict No-Spoiler Socratic Rule and return strict JSON.`;
+      ? `Generate a brand-new 3-question ${
+          isPracticeMode ? 'Practice Boss Warm-Up (isolated from the real exam)' : 'Boss Gate Exam'
+        } for Chapter ${chapterId} (${chapterTitle}) now. Return strict JSON.`
+      : `Current Question Statuses: ${JSON.stringify(
+          safeStatuses
+        )}\n\nTranscript So Far:\n${transcript}\n\nLatest Student Submission:\n${studentAnswer}\n\nEvaluate the submission under the Strict No-Spoiler Socratic Rule and return strict JSON.`;
 
   try {
     const result = await generateWithMultiProviderFailover(systemPrompt, userPrompt, true);
     const recovered = recoverExaminerJson(result.text, safeStatuses);
     res.json({
       ...recovered,
+      practiceMode: isPracticeMode,
       provider: result.provider,
     });
   } catch (err) {
     res.status(502).json({
-      reply: `Upstream AI Examiner Error: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      practiceMode: isPracticeMode,
+      reply: `Upstream AI Examiner Error: ${
+        err instanceof Error ? err.message : 'Unknown error'
+      }`,
       questionStatuses: safeStatuses,
       passed: false,
       masteryScore: safeStatuses.filter(Boolean).length * 33,

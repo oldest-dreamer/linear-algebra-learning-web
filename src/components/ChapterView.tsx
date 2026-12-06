@@ -62,7 +62,16 @@ import { ComplexFourierLab } from './labs/ComplexFourierLab';
 import { FftSignalLab } from './labs/FftSignalLab';
 import { CoreForgeCapstoneLab } from './labs/CoreForgeCapstoneLab';
 import { MathBlock, RichMathText } from './MathBlock';
-import { TutorDrawer } from './TutorDrawer';
+import { TutorDrawer, LostTutorRequest } from './TutorDrawer';
+import {
+  LearnErrorBoundary,
+  DecodeFormulaButton,
+  FloatingLostButton,
+  MicroLessonPager,
+  MicroLessonCardItem,
+  RecoveryMiniLessonCard,
+  PracticeBossPanel,
+} from './learn/LearnTools';
 
 interface ChapterViewProps {
   chapterMeta: ChapterMeta;
@@ -92,14 +101,16 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
   const [labStateSummary, setLabStateSummary] = useState<string>(
     `Interactive Lab (${chapterMeta.labType}) initialized`
   );
+  const [lostRequest, setLostRequest] = useState<LostTutorRequest | null>(null);
+  const [activeCardPlainText, setActiveCardPlainText] = useState<string>('');
 
   // Stage 2: Expanded Worked Examples
   const [expandedExamples, setExpandedExamples] = useState<Record<string, boolean>>({
     [content?.workedExamples[0]?.id || '']: true,
   });
 
-  // Stage 3: Active Code Language Tab & Copy state
-  const [selectedCodeLang, setSelectedCodeLang] = useState<'cpp20' | 'python' | 'x86_64'>('cpp20');
+  // Stage 3: Active Code Language Tab & Copy state (Default tab = Python first)
+  const [selectedCodeLang, setSelectedCodeLang] = useState<'cpp20' | 'python' | 'x86_64'>('python');
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
 
   // Stage 4: Practice Drills input & lab helper overlay triggers
@@ -773,12 +784,11 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
       </div>
 
       {/* ====================================================================
-          STAGE 1: DEEP LESSON & INTERACTIVE LAB
+          STAGE 1: DEEP LESSON & INTERACTIVE LAB (WITH MICRO-LESSON PAGER & FORMULA DECODER)
          ==================================================================== */}
-      {activeStage === 1 && (
-        <div className="space-y-8">
-          {/* Optional Official 3Blue1Brown Video Embed & Companion Reference Cards */}
-          {content.videoEmbed && (
+      {activeStage === 1 && (() => {
+        const renderVideoFoundationCard = () =>
+          content.videoEmbed ? (
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -839,120 +849,191 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
                   </div>
                 )}
             </div>
-          )}
+          ) : null;
 
-          {/* Embedded Chapter Interactive Canvas / Register Lab */}
-          <div>{renderInteractiveLab()}</div>
-
-          {/* Learning Objectives Box */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-100">
-              Chapter {chapterMeta.id} Mastery Objectives
-            </h2>
-            <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-300 leading-relaxed">
-              {content.learningObjectives.map((obj, i) => (
-                <li
-                  key={i}
-                  className="p-3 rounded-lg bg-slate-950/80 border border-slate-800/80 flex items-start gap-2.5"
-                >
-                  <span className="font-mono text-sky-400 font-semibold">0{i + 1}.</span>
-                  <RichMathText text={obj} />
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Deep University Textbook Sections */}
+        const renderLabAndObjectivesCard = () => (
           <div className="space-y-6">
-            {content.sections.map((sec) => (
-              <article
-                key={sec.id}
-                onMouseEnter={() => setActiveSectionTitle(sec.title)}
-                className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 lg:p-8 space-y-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-800">
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-100">{sec.title}</h2>
-                    <p className="text-xs text-slate-400 mt-1">{sec.summary}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSectionTitle(sec.title);
-                      setTutorOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-sky-300 border border-slate-800 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            <div>{renderInteractiveLab()}</div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-slate-100">
+                Chapter {chapterMeta.id} Mastery Objectives
+              </h2>
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-300 leading-relaxed">
+                {content.learningObjectives.map((obj, i) => (
+                  <li
+                    key={i}
+                    className="p-3 rounded-lg bg-slate-950/80 border border-slate-800/80 flex items-start gap-2.5"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Ask AI Tutor About This Section</span>
-                  </button>
-                </div>
+                    <span className="font-mono text-sky-400 font-semibold">0{i + 1}.</span>
+                    <RichMathText text={obj} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        );
 
-                {/* Textbook Prose Paragraphs with KaTeX Math */}
-                <div className="space-y-4 text-sm sm:text-base text-slate-200 leading-relaxed">
-                  {sec.paragraphs.map((p, idx) => (
-                    <p key={idx}>
-                      <RichMathText text={p} />
-                    </p>
+        const renderLessonSectionArticle = (sec: (typeof content.sections)[number]) => {
+          const formulaPayload = [
+            ...(sec.keyFormulas || []).map(
+              (kf) => `${kf.label}: $$${kf.latex}$$ (${kf.explanation})`
+            ),
+            ...sec.paragraphs,
+          ].join('\n\n');
+
+          return (
+            <article
+              key={sec.id}
+              onMouseEnter={() => setActiveSectionTitle(sec.title)}
+              className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 lg:p-8 space-y-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-800">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-100">{sec.title}</h2>
+                  <p className="text-xs text-slate-400 mt-1">{sec.summary}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSectionTitle(sec.title);
+                    setTutorOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-sky-300 border border-slate-800 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Ask AI Tutor About This Section</span>
+                </button>
+              </div>
+
+              {/* Textbook Prose Paragraphs with KaTeX Math */}
+              <div className="space-y-4 text-sm sm:text-base text-slate-200 leading-relaxed">
+                {sec.paragraphs.map((p, idx) => (
+                  <p key={idx}>
+                    <RichMathText text={p} />
+                  </p>
+                ))}
+              </div>
+
+              {/* Key KaTeX Formula Cards */}
+              {sec.keyFormulas && sec.keyFormulas.length > 0 && (
+                <div className="grid grid-cols-1 gap-3 pt-2">
+                  {sec.keyFormulas.map((kf, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2"
+                    >
+                      <div className="text-xs font-mono text-sky-400 font-semibold">
+                        {kf.label}
+                      </div>
+                      <div className="py-1 text-slate-100">
+                        <MathBlock latex={kf.latex} displayMode={true} />
+                      </div>
+                      <div className="text-xs text-slate-400">{kf.explanation}</div>
+                    </div>
                   ))}
                 </div>
+              )}
 
-                {/* Key KaTeX Formula Cards */}
-                {sec.keyFormulas && sec.keyFormulas.length > 0 && (
-                  <div className="grid grid-cols-1 gap-3 pt-2">
-                    {sec.keyFormulas.map((kf, idx) => (
-                      <div
-                        key={idx}
-                        className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2"
-                      >
-                        <div className="text-xs font-mono text-sky-400 font-semibold">
-                          {kf.label}
-                        </div>
-                        <div className="py-1 text-slate-100">
-                          <MathBlock latex={kf.latex} displayMode={true} />
-                        </div>
-                        <div className="text-xs text-slate-400">{kf.explanation}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Real-World Hardware / After Effects / DaVinci Resolve Connection Callout (All-Around Hairline Border) */}
-                <div className="p-5 rounded-xl bg-amber-500/5 border border-amber-500/30 space-y-1.5">
-                  <div className="text-xs font-mono text-amber-400 font-semibold">
-                    REAL-WORLD CONNECTION · {sec.realWorldCallout.domain}
-                  </div>
-                  <h3 className="text-sm font-semibold text-slate-100">
-                    {sec.realWorldCallout.headline}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    <RichMathText text={sec.realWorldCallout.body} />
-                  </p>
+              {/* Real-World Hardware / After Effects / DaVinci Resolve Connection Callout */}
+              <div className="p-5 rounded-xl bg-amber-500/5 border border-amber-500/30 space-y-1.5">
+                <div className="text-xs font-mono text-amber-400 font-semibold">
+                  REAL-WORLD CONNECTION · {sec.realWorldCallout.domain}
                 </div>
-              </article>
-            ))}
-          </div>
+                <h3 className="text-sm font-semibold text-slate-100">
+                  {sec.realWorldCallout.headline}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  <RichMathText text={sec.realWorldCallout.body} />
+                </p>
+              </div>
 
-          {/* Stage 1 Completion Action */}
-          <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-100">
-                Ready for Stage 2: University & MIT Worked Examples?
-              </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Study 4 step-by-step solved problems before moving to the C++20 & Python Code Lab.
-              </p>
+              {/* Beginner Decode Formula Button (Wrapped in Silent Error Boundary) */}
+              <LearnErrorBoundary fallback={null}>
+                <DecodeFormulaButton
+                  chapterId={chapterMeta.id}
+                  chapterTitle={`Chapter ${chapterMeta.id}: ${chapterMeta.title}`}
+                  sectionId={sec.id}
+                  sectionTitle={sec.title}
+                  formulaText={formulaPayload}
+                />
+              </LearnErrorBoundary>
+            </article>
+          );
+        };
+
+        const fullStage1Fallback = (
+          <div className="space-y-8">
+            {renderVideoFoundationCard()}
+            {renderLabAndObjectivesCard()}
+            <div className="space-y-6">
+              {content.sections.map((sec) => renderLessonSectionArticle(sec))}
             </div>
-            <button
-              type="button"
-              onClick={() => unlockNextStage(2)}
-              className="px-5 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
-            >
-              Complete Stage 1 & Unlock Stage 2 →
-            </button>
           </div>
-        </div>
-      )}
+        );
+
+        const microCards: MicroLessonCardItem[] = [
+          ...(content.videoEmbed
+            ? [
+                {
+                  id: 'video-foundation',
+                  badge: 'VISUAL FOUNDATION',
+                  title: content.videoEmbed.title,
+                  plainTextSummary: content.videoEmbed.watchNotes,
+                  content: renderVideoFoundationCard(),
+                },
+              ]
+            : []),
+          {
+            id: 'interactive-lab-objectives',
+            badge: 'INTERACTIVE LAB',
+            title: `Interactive Lab & Mastery Objectives`,
+            plainTextSummary: content.learningObjectives.join(' | '),
+            content: renderLabAndObjectivesCard(),
+          },
+          ...content.sections.map((sec, idx) => ({
+            id: sec.id,
+            badge: `CONCEPT CARD ${idx + 1}`,
+            title: sec.title,
+            plainTextSummary: `${sec.summary}\n\n${sec.paragraphs.join('\n\n')}`,
+            content: renderLessonSectionArticle(sec),
+          })),
+        ];
+
+        return (
+          <div className="space-y-8">
+            <LearnErrorBoundary fallback={fullStage1Fallback}>
+              <MicroLessonPager
+                chapterId={chapterMeta.id}
+                cards={microCards}
+                fallbackFullLesson={fullStage1Fallback}
+                onActiveCardChange={(card) => {
+                  setActiveSectionTitle(card.title);
+                  setActiveCardPlainText(card.plainTextSummary);
+                }}
+              />
+            </LearnErrorBoundary>
+
+            {/* Stage 1 Completion Action */}
+            <div className="p-5 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">
+                  Ready for Stage 2: University & MIT Worked Examples?
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Study 4 step-by-step solved problems before moving to the Python & C++20 Code Lab.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => unlockNextStage(2)}
+                className="px-5 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition-colors whitespace-nowrap shrink-0"
+              >
+                Complete Stage 1 & Unlock Stage 2 →
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ====================================================================
           STAGE 2: WORKED EXAMPLES (4 DEEP STEP-BY-STEP PROOFS)
@@ -1105,24 +1186,29 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
               </div>
 
               <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg border border-slate-800">
-                {content.codeSamples.map((sample) => (
-                  <button
-                    key={sample.language}
-                    type="button"
-                    onClick={() => setSelectedCodeLang(sample.language)}
-                    className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                      selectedCodeLang === sample.language
-                        ? 'bg-sky-500 text-slate-950 font-semibold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {sample.language === 'cpp20'
-                      ? 'C++20'
-                      : sample.language === 'python'
-                      ? 'Python 3'
-                      : 'RISC-V & x86-64 Assembly'}
-                  </button>
-                ))}
+                {[...content.codeSamples]
+                  .sort((a, b) => {
+                    const order: Record<string, number> = { python: 0, cpp20: 1, x86_64: 2 };
+                    return (order[a.language] ?? 99) - (order[b.language] ?? 99);
+                  })
+                  .map((sample) => (
+                    <button
+                      key={sample.language}
+                      type="button"
+                      onClick={() => setSelectedCodeLang(sample.language)}
+                      className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                        selectedCodeLang === sample.language
+                          ? 'bg-sky-500 text-slate-950 font-semibold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {sample.language === 'python'
+                        ? 'Python 3'
+                        : sample.language === 'cpp20'
+                        ? 'C++20'
+                        : 'RISC-V & x86-64 Assembly'}
+                    </button>
+                  ))}
               </div>
             </div>
 
@@ -1563,10 +1649,48 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
       )}
 
       {/* ====================================================================
-          STAGE 6: STRICT AI BOSS GATE EXAM (/api/examiner)
+          STAGE 6: STRICT AI BOSS GATE EXAM (/api/examiner) + PRACTICE BOSS & RECOVERY
          ==================================================================== */}
       {activeStage === 6 && (
         <div className="space-y-6">
+          {/* Warm-Up Practice Boss Sandbox (Completely Isolated Local State — Does Not Unlock Chapter) */}
+          <LearnErrorBoundary fallback={null}>
+            <PracticeBossPanel
+              chapterTitle={`Chapter ${chapterMeta.id}: ${chapterMeta.title}`}
+              chapterSubtitle={chapterMeta.subtitle}
+              questionPrompt={[
+                ...content.bossGateConfig.syllabusTopics,
+                content.bossGateConfig.questionBlueprints.q1ConceptualFocus,
+                content.bossGateConfig.questionBlueprints.q2CalculationFocus,
+                content.bossGateConfig.questionBlueprints.q3AppliedScenarioFocus,
+              ].join(' · ')}
+            />
+          </LearnErrorBoundary>
+
+          {/* Recovery Mini-Lesson (Offered when learner has submitted a real Boss Gate attempt and missed a question) */}
+          {Boolean(
+            progress.bossSession?.started &&
+              !progress.bossSession?.passed &&
+              progress.bossSession.messages.some((m) => m.role === 'user')
+          ) && (
+            <LearnErrorBoundary fallback={null}>
+              <RecoveryMiniLessonCard
+                chapterTitle={`Chapter ${chapterMeta.id}: ${chapterMeta.title}`}
+                chapterSubtitle={chapterMeta.subtitle}
+                missedQuestionText={
+                  progress.bossSession?.messages
+                    .filter((m) => m.role === 'examiner')
+                    .slice(-1)[0]?.content || content.bossGateConfig.bossTitle
+                }
+                wrongAnswerText={
+                  progress.bossSession?.messages
+                    .filter((m) => m.role === 'user')
+                    .slice(-1)[0]?.content || ''
+                }
+              />
+            </LearnErrorBoundary>
+          )}
+
           <div className="rounded-2xl border border-amber-500/40 bg-slate-900/80 p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-800">
               <div>
@@ -1764,6 +1888,39 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
         </div>
       )}
 
+      {/* Floating "I'm Lost" Button on Every Chapter Page */}
+      <LearnErrorBoundary fallback={null}>
+        <FloatingLostButton
+          stageLabel={`Stage ${activeStage} (${activeSectionTitle})`}
+          onTriggerLost={() => {
+            const visibleSnippet =
+              activeStage === 1
+                ? activeCardPlainText ||
+                  content.sections.find((s) => s.title === activeSectionTitle)?.paragraphs.join('\n') ||
+                  content.sections[0]?.paragraphs.join('\n') ||
+                  chapterMeta.subtitle
+                : activeStage === 2
+                ? content.workedExamples
+                    .map((ex) => `${ex.title}: ${ex.problemStatement}`)
+                    .join('\n')
+                : activeStage === 3
+                ? `Code Lab (${selectedCodeLang}): ${activeCodeSample?.filename || ''}`
+                : activeStage === 4
+                ? content.practiceQuestions.map((q) => `${q.title}: ${q.prompt}`).join('\n')
+                : activeStage === 5
+                ? `${content.miniProject.title}: ${content.miniProject.overview}`
+                : `Boss Gate Preparation for ${chapterMeta.title}: ${chapterMeta.subtitle}`;
+
+            setTutorOpen(true);
+            setLostRequest({
+              id: Date.now(),
+              stageLabel: `Stage ${activeStage} · ${activeSectionTitle}`,
+              visibleText: visibleSnippet.slice(0, 1600),
+            });
+          }}
+        />
+      </LearnErrorBoundary>
+
       {/* Slide-Over AI Tutor Drawer */}
       <TutorDrawer
         isOpen={tutorOpen}
@@ -1771,6 +1928,7 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
         chapterTitle={`Chapter ${chapterMeta.id}: ${chapterMeta.title}`}
         activeSectionTitle={activeSectionTitle}
         labStateSummary={labStateSummary}
+        lostRequest={lostRequest}
       />
     </div>
   );
