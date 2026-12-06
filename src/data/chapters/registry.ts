@@ -31,9 +31,13 @@ import { ch29Content } from './ch29';
 import { ch30Content } from './ch30';
 import { ch31Content } from './ch31';
 import { ch32Content } from './ch32';
+import { ch33Content } from './ch33';
+import { ch34Content } from './ch34';
+import { ch35Content } from './ch35';
+import { ch36Content } from './ch36';
 
 /**
- * Modular Chapter Registry (Designed for 18 Expansion Waves).
+ * Modular Chapter Registry (All 18 Expansion Waves Complete — Chapters 1..36).
  * Wave 1: Chapters 1 & 5
  * Wave 2: Chapters 2 & 3
  * Wave 3: Chapters 4 & 6
@@ -50,6 +54,8 @@ import { ch32Content } from './ch32';
  * Wave 14: Chapters 27 & 28
  * Wave 15: Chapters 29 & 30
  * Wave 16: Chapters 31 & 32
+ * Wave 17: Chapters 33 & 34
+ * Wave 18: Chapters 35 & 36
  */
 export const CHAPTER_CONTENT_REGISTRY: Record<number, ChapterContent> = {
   1: ch01Content,
@@ -84,6 +90,10 @@ export const CHAPTER_CONTENT_REGISTRY: Record<number, ChapterContent> = {
   30: ch30Content,
   31: ch31Content,
   32: ch32Content,
+  33: ch33Content,
+  34: ch34Content,
+  35: ch35Content,
+  36: ch36Content,
 };
 
 export function getLoadedChapterContent(chapterId: number): ChapterContent | undefined {

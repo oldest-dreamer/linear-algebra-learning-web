@@ -161,9 +161,56 @@ export const SkillTreeView: React.FC<SkillTreeViewProps> = ({
   const unlockedCount = CURRICULUM_MAP.filter((ch) =>
     isChapterUnlocked(ch.id, masteredChapters)
   ).length;
+  const all36Mastered = masteredChapters.length === 36;
 
   return (
     <div className="space-y-8">
+      {/* CoreForge Grand Mastery Completion Banner (Celebrates ONLY when all 36/36 chapters are mastered) */}
+      {all36Mastered && (
+        <section className="rounded-2xl border-2 border-emerald-400/70 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-amber-950/50 p-6 lg:p-8 shadow-2xl space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-emerald-300 font-bold">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span>COREFORGE GRAND MASTERY ACHIEVED · 36 / 36 BOSS GATES CONQUERED</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-100 tracking-tight">
+                Congratulations, Full-Stack Architect — You Have Mastered All 36 Chapters from Silicon to Shaders!
+              </h2>
+              <p className="text-sm text-slate-300 max-w-3xl leading-relaxed">
+                You have conquered every single stage, mini-project, and Socratic Boss Gate across both tracks without shortcuts—uniting CMOS logic gates, RISC-V &amp; x86-64 assembly, pipelined CPUs, caches, virtual memory, and compilers with 3Blue1Brown visual linear algebra, MIT 18.06 SVD, calculus, physics, 3D camera homography, and Radix-2 FFT signal processing.
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-950/90 border border-emerald-500/50 px-5 py-4 text-center font-mono">
+              <div className="text-xs text-emerald-400 font-bold">TOTAL MASTERY</div>
+              <div className="text-3xl font-black text-slate-100 mt-0.5">36 / 36</div>
+              <div className="text-[11px] text-amber-300 mt-0.5">100.0% COMPLETE</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-emerald-500/30 text-xs">
+            <div className="rounded-xl bg-slate-950/80 border border-sky-500/40 p-4 space-y-1.5">
+              <div className="font-mono font-bold text-sky-400 flex items-center gap-2">
+                <Cpu className="w-4 h-4" />
+                <span>TRACK A BADGE: CORE PC ARCHITECTURE, ASSEMBLY &amp; SYSTEMS (16/16)</span>
+              </div>
+              <p className="text-slate-300 leading-relaxed">
+                Mastered Two&apos;s Complement &amp; IEEE-754, CMOS Combinational/Sequential Logic, ALU &amp; Single-Cycle/5-Stage Pipelined Datapaths, RISC-V &amp; x86-64 Assembly, Cache Tiling, AVX2 &amp; GPU Tensor Cores, OS Virtual Memory (TLB/Page Tables/mmap), and SSA Optimizing Compilers.
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-950/80 border border-amber-500/40 p-4 space-y-1.5">
+              <div className="font-mono font-bold text-amber-400 flex items-center gap-2">
+                <Compass className="w-4 h-4" />
+                <span>TRACK B BADGE: VISUAL LINEAR ALGEBRA, CALCULUS, PHYSICS &amp; DSP (20/20)</span>
+              </div>
+              <p className="text-slate-300 leading-relaxed">
+                Mastered 3Blue1Brown Essence of Linear Algebra (Ch. 1–16), MIT 18.06 (PA=LU, Four Subspaces, QR Least Squares, Eigenvectors, SVD &amp; DaVinci Color Science), Calculus &amp; Cubic Bezier Motion Curves, Symplectic Springs &amp; Ray Optics, 3D MVP Camera Homography, and Cooley-Tukey FFT Signal Processing.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Hero Banner & Strict Mastery Progression Overview */}
       <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 lg:p-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">

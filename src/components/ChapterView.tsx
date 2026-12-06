@@ -57,6 +57,10 @@ import { CacheMatrixLab } from './labs/CacheMatrixLab';
 import { SimdGpuTensorLab } from './labs/SimdGpuTensorLab';
 import { OsVirtualMemoryLab } from './labs/OsVirtualMemoryLab';
 import { CompilerPipelineLab } from './labs/CompilerPipelineLab';
+import { CameraHomographyLab } from './labs/CameraHomographyLab';
+import { ComplexFourierLab } from './labs/ComplexFourierLab';
+import { FftSignalLab } from './labs/FftSignalLab';
+import { CoreForgeCapstoneLab } from './labs/CoreForgeCapstoneLab';
 import { MathBlock, RichMathText } from './MathBlock';
 import { TutorDrawer } from './TutorDrawer';
 
@@ -631,6 +635,38 @@ export const ChapterView: React.FC<ChapterViewProps> = ({
     if (chapterMeta.labType === 'compiler_pipeline') {
       return (
         <CompilerPipelineLab
+          onStateChange={setLabStateSummary}
+          externalHintToggle={labHintOverlayActive}
+        />
+      );
+    }
+    if (chapterMeta.labType === 'camera_homography') {
+      return (
+        <CameraHomographyLab
+          onStateChange={setLabStateSummary}
+          externalHintToggle={labHintOverlayActive}
+        />
+      );
+    }
+    if (chapterMeta.labType === 'complex_fourier') {
+      return (
+        <ComplexFourierLab
+          onStateChange={setLabStateSummary}
+          externalHintToggle={labHintOverlayActive}
+        />
+      );
+    }
+    if (chapterMeta.labType === 'fft_signal') {
+      return (
+        <FftSignalLab
+          onStateChange={setLabStateSummary}
+          externalHintToggle={labHintOverlayActive}
+        />
+      );
+    }
+    if (chapterMeta.labType === 'capstone_full_stack') {
+      return (
+        <CoreForgeCapstoneLab
           onStateChange={setLabStateSummary}
           externalHintToggle={labHintOverlayActive}
         />
