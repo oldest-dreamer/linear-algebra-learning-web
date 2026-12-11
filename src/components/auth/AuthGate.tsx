@@ -58,14 +58,24 @@ function extractErrorFromResult(res: unknown): string | null {
   return null;
 }
 
+function isRunningInIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 interface AuthGateProps {
   children: React.ReactNode;
   onUserChanged?: (user: AuthenticatedNeonUser | null) => void;
 }
 
 export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) => {
+  const inIframe = isRunningInIframe();
   const [user, setUserState] = useState<AuthenticatedNeonUser | null>(null);
-  const [checkingSession, setCheckingSession] = useState<boolean>(isNeonConfigured);
+  const [checkingSession, setCheckingSession] = useState<boolean>(isNeonConfigured && !inIframe);
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
@@ -80,7 +90,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
   };
 
   useEffect(() => {
-    if (!isNeonConfigured || !neonClient) {
+    if (inIframe || !isNeonConfigured || !neonClient) {
       setCheckingSession(false);
       return;
     }
@@ -102,7 +112,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [inIframe]);
 
   const handleSignOut = async () => {
     if (neonClient) {
@@ -117,8 +127,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children, onUserChanged }) =
     setErrorMsg(null);
   };
 
-  // AI Studio Preview Safety: When VITE_NEON_AUTH_URL is not set, render the app directly
-  if (!isNeonConfigured || !neonClient) {
+  // Bypass login gate inside embedded iframes or when Neon Auth is not configured
+  if (inIframe || !isNeonConfigured || !neonClient) {
     return (
       <NeonAuthContext.Provider value={{ user: null, setUser: updateUser, signOut: handleSignOut }}>
         {children}
